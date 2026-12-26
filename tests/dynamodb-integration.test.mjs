@@ -14,7 +14,7 @@ async function run(command, args, env) {
   return { code, output };
 }
 
-test("migrates once and preserves concurrent DynamoDB updates", { timeout: 60000 }, async (t) => {
+test("migrates, preserves game progress, and renders play and watch views", { timeout: 60000 }, async (t) => {
   let item;
   let heldReads = [];
   let holdReads = false;
@@ -114,7 +114,10 @@ test("migrates once and preserves concurrent DynamoDB updates", { timeout: 60000
   assert.equal(reset.status, 200);
 
   const questionId = original.questions[0].id;
-  const players = [{ id: "integration-player", name: "Test player" }];
+  const players = [
+    { id: "integration-player", name: "Test player" },
+    { id: "integration-player-2", name: "Second player" },
+  ];
   holdReads = true;
   const [game, roster] = await Promise.all([
     fetch(`${base}/api/game`, {
@@ -134,4 +137,41 @@ test("migrates once and preserves concurrent DynamoDB updates", { timeout: 60000
   const board = await (await fetch(`${base}/api/board`)).json();
   assert.ok(board.gameProgress.viewedQuestionIds.includes(questionId));
   assert.deepEqual(board.players, players);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const complete = await fetch(`${base}/api/game`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: "complete", questionId }),
+    });
+    assert.equal(complete.status, 200);
+    const progress = await complete.json();
+    assert.deepEqual(progress.completedQuestionIds, [questionId]);
+    assert.equal(progress.activePlayerId, players[1].id);
+  }
+
+  for (const hasPlayers of [true, false]) {
+    if (!hasPlayers) {
+      const response = await fetch(`${base}/api/players`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify([]),
+      });
+      assert.equal(response.status, 200);
+    }
+
+    const [home, play, watch] = await Promise.all([
+      fetch(base).then((response) => response.text()),
+      fetch(`${base}/play`).then((response) => response.text()),
+      fetch(`${base}/watch`).then((response) => response.text()),
+    ]);
+    assert.match(home, /href="\/admin"/);
+    assert.match(home, />Start a new game</);
+    if (hasPlayers) assert.match(home, /href="\/admin\/players"/);
+    for (const view of [play, watch]) {
+      assert.match(view, /class="content tile_button"/);
+      assert.doesNotMatch(view, /href="\/admin(?:\/players)?"/);
+      assert.doesNotMatch(view, />Start a new game</);
+    }
+  }
 });

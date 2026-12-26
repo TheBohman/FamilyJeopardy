@@ -17,6 +17,8 @@ npm run dev
 ```
 
 - Board: <http://localhost:3000/>
+- Play view: <http://localhost:3000/play>
+- Watch view: <http://localhost:3000/watch>
 - Admin: <http://localhost:3000/admin>
 - Players: <http://localhost:3000/admin/players>
 
@@ -51,7 +53,14 @@ missing-manifest errors. Use `pnpm dev` for development instead.
   **Start**, **Pause**, and **Resume** without revealing the response. The
   countdown stops at zero and resets for each opened clue.
   Tile values are `row x 100` (100-500 for the default five rows) and shrink
-  to fit narrow tiles.
+  to fit narrow tiles. Category titles rotate vertically if a word still
+  overflows after the title has shrunk to its minimum horizontal size.
+- **Play view (`/play`)** - Shows the same playable board and players without
+  admin links or the new-game button. This only hides controls; it does not
+  restrict access to the admin pages or APIs.
+- **Watch view (`/watch`)** - Shows the play view without saving interactions.
+  It refreshes board data every 30 seconds while no clue or answer is open;
+  local interactions are replaced by the latest saved progress on refresh.
 - **Players (`/admin/players`)** - Add, rename, remove, or reorder players
   by dragging (or using **Up**/**Down**), then press **Save players** to store
   the roster and turn order in the database. Errors are shown if saving fails.

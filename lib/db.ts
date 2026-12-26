@@ -4,6 +4,7 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dyn
 import { JSONFilePreset } from "lowdb/node";
 import type { Low } from "lowdb";
 import { connection } from "next/server";
+import { applyGameAction } from "./game";
 import {
   DEFAULT_PAGE_TITLE,
   DEFAULT_ROW_COLORS,
@@ -134,24 +135,8 @@ export async function writePlayers(players: Player[]): Promise<Player[]> {
 
 export async function updateGameProgress(action: GameAction): Promise<GameProgress | null> {
   return mutateBoard((data) => {
-    if (action.type === "reset") {
-      data.gameProgress = emptyGameProgress();
-      return data.gameProgress;
-    }
-    if (!data.questions.some((question) => question.id === action.questionId)) return null;
-
-    const progress = data.gameProgress;
-    if (!progress.viewedQuestionIds.includes(action.questionId)) {
-      progress.viewedQuestionIds.push(action.questionId);
-    }
-    if (action.type === "complete" && !progress.completedQuestionIds.includes(action.questionId)) {
-      progress.completedQuestionIds.push(action.questionId);
-      const currentIndex = data.players.findIndex((player) => player.id === progress.activePlayerId);
-      const index = currentIndex < 0 ? 0 : currentIndex;
-      progress.activePlayerId = data.players.length > 0
-        ? data.players[(index + 1) % data.players.length].id
-        : null;
-    }
+    const progress = applyGameAction(data, action);
+    if (progress) data.gameProgress = progress;
     return progress;
   });
 }

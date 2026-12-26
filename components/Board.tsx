@@ -1,9 +1,10 @@
 "use client";
 
-import { Fragment, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import Block from "./Block";
 import FitText from "./FitText";
 import PlayersList from "./PlayersList";
+import { applyGameAction } from "@/lib/game";
 import {
   categoryTitle,
   ROUND_LABELS,
@@ -14,8 +15,19 @@ import {
 } from "@/lib/types";
 
 const ROUNDS: Round[] = [1, 2, 3];
+const WATCH_REFRESH_MS = 30_000;
 
-export default function Board({ data }: { data: BoardData }) {
+export default function Board({
+  data: initialData,
+  showAdminControls = true,
+  readOnly = false,
+}: {
+  data: BoardData;
+  showAdminControls?: boolean;
+  readOnly?: boolean;
+}) {
+  const [watchData, setWatchData] = useState(initialData);
+  const data = readOnly ? watchData : initialData;
   const [selectedRound, setSelectedRound] = useState<Round>(1);
   const players = data.players;
   const [progress, setProgress] = useState(data.gameProgress);
@@ -24,11 +36,61 @@ export default function Board({ data }: { data: BoardData }) {
   const [gameVersion, setGameVersion] = useState(0);
   const [gameError, setGameError] = useState("");
   const [gameMessage, setGameMessage] = useState("");
+  const [refreshError, setRefreshError] = useState("");
+  const questionOpen = useRef(false);
+  const openVersion = useRef(0);
   const currentPlayerId = players.some((player) => player.id === progress.activePlayerId)
     ? progress.activePlayerId
     : players[0]?.id ?? null;
 
+  useEffect(() => {
+    if (!readOnly) return;
+
+    let active = true;
+    let request: AbortController | null = null;
+    const interval = setInterval(async () => {
+      if (questionOpen.current || request) return;
+      const version = openVersion.current;
+      const controller = new AbortController();
+      request = controller;
+      try {
+        const response = await fetch("/api/board", { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error(`Could not refresh board (${response.status}).`);
+        const fresh: BoardData = await response.json();
+        if (!active || questionOpen.current || openVersion.current !== version) return;
+        setWatchData(fresh);
+        setProgress(fresh.gameProgress);
+        setRefreshError("");
+        document.title = fresh.title;
+      } catch (error) {
+        if (active && !controller.signal.aborted && !questionOpen.current && openVersion.current === version) {
+          setRefreshError(error instanceof Error ? error.message : "Could not refresh board.");
+        }
+      } finally {
+        request = null;
+      }
+    }, WATCH_REFRESH_MS);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      request?.abort();
+    };
+  }, [readOnly]);
+
+  function setQuestionVisible(visible: boolean) {
+    questionOpen.current = visible;
+    if (visible) openVersion.current++;
+  }
+
   async function changeGame(action: GameAction) {
+    if (readOnly) {
+      const next = applyGameAction({ ...data, gameProgress: progress }, action);
+      if (!next) throw new Error("Question not found.");
+      setProgress(next);
+      return;
+    }
+
     setSavingProgress(true);
     setGameMessage("");
     try {
@@ -114,12 +176,14 @@ export default function Board({ data }: { data: BoardData }) {
           <PlayersList
             players={players}
             activePlayerId={currentPlayerId}
+            showManageLink={showAdminControls}
           />
-          {gameControls}
+          {showAdminControls && gameControls}
         </div>
       )}
       <div className="jd_container" style={colors}>
-        {players.length === 0 && gameControls}
+        {showAdminControls && players.length === 0 && gameControls}
+        {refreshError && <p className="game_error" role="alert">{refreshError}</p>}
         {data.roundMode === "multiple" && (
           <nav className="round_selector" aria-label="Game rounds">
             {ROUNDS.map((option) => (
@@ -144,7 +208,7 @@ export default function Board({ data }: { data: BoardData }) {
               <Fragment key={h.id}>
                 <div className="header jd_cell" style={{ gridColumn, gridRow: 1 }}>
                   <div className="block">
-                    <FitText className="front" text={categoryTitle(h, data.title)} />
+                    <FitText className="front" text={categoryTitle(h, data.title)} rotateOnOverflow />
                   </div>
                 </div>
                 {questions
@@ -163,6 +227,7 @@ export default function Board({ data }: { data: BoardData }) {
                         disabled={savingProgress || resetting}
                         onView={() => changeGame({ type: "view", questionId: q.id })}
                         onComplete={() => changeGame({ type: "complete", questionId: q.id })}
+                        onVisibilityChange={readOnly ? setQuestionVisible : undefined}
                       />
                     </div>
                   ))}

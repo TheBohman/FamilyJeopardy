@@ -11,6 +11,7 @@ interface BlockProps {
   disabled: boolean;
   onView: () => Promise<void>;
   onComplete: () => Promise<void>;
+  onVisibilityChange?: (visible: boolean) => void;
 }
 
 const COUNTDOWN_MS = 30_000;
@@ -59,7 +60,7 @@ function QuestionTimer() {
 /**
  * A single clue tile with explicit answer reveal and one-time completion.
  */
-export default function Block({ question, category, done, disabled, onView, onComplete }: BlockProps) {
+export default function Block({ question, category, done, disabled, onView, onComplete, onVisibilityChange }: BlockProps) {
   const [asking, setAsking] = useState(false);
   const [answering, setAnswering] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -73,10 +74,12 @@ export default function Block({ question, category, done, disabled, onView, onCo
     savingRef.current = true;
     setSaving(true);
     setError("");
+    onVisibilityChange?.(true);
     try {
       await onView();
       setAsking(true);
     } catch (error) {
+      onVisibilityChange?.(false);
       setError(error instanceof Error ? error.message : "Could not save viewed question.");
     } finally {
       savingRef.current = false;
@@ -93,6 +96,7 @@ export default function Block({ question, category, done, disabled, onView, onCo
       await onComplete();
       setAsking(false);
       setAnswering(false);
+      onVisibilityChange?.(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not save question completion.");
     } finally {

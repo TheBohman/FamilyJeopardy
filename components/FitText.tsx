@@ -7,6 +7,7 @@ interface FitTextProps {
   className?: string;
   maxRem?: number;
   minRem?: number;
+  rotateOnOverflow?: boolean;
 }
 
 /**
@@ -18,14 +19,20 @@ export default function FitText({
   className,
   maxRem = 3.2,
   minRem = 1.2,
+  rotateOnOverflow = false,
 }: FitTextProps) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const container = el.parentElement;
+    if (!container) return;
+    let active = true;
 
     const fit = () => {
+      if (!active) return;
+      el.classList.remove("fit_text_vertical");
       let size = maxRem;
       el.style.fontSize = `${size}rem`;
       if (el.scrollWidth > el.clientWidth) {
@@ -38,22 +45,29 @@ export default function FitText({
           else min = size;
         }
         el.style.fontSize = `${min}rem`;
+        if (rotateOnOverflow && el.scrollWidth > el.clientWidth) {
+          el.classList.add("fit_text_vertical");
+          el.style.removeProperty("font-size");
+        }
       }
     };
 
     fit();
     document.fonts?.ready.then(fit);
 
-    let lastWidth = el.clientWidth;
+    let lastWidth = container.clientWidth;
     const ro = new ResizeObserver(() => {
-      if (el.clientWidth !== lastWidth) {
-        lastWidth = el.clientWidth;
+      if (container.clientWidth !== lastWidth) {
+        lastWidth = container.clientWidth;
         fit();
       }
     });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [text, maxRem, minRem]);
+    ro.observe(container);
+    return () => {
+      active = false;
+      ro.disconnect();
+    };
+  }, [text, maxRem, minRem, rotateOnOverflow]);
 
   return (
     <span ref={ref} className={className}>

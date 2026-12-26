@@ -6,9 +6,10 @@ import type { Player } from "@/lib/types";
 interface PlayersListProps {
   players: Player[];
   activePlayerId: string | null;
+  showManageLink?: boolean;
 }
 
-export default function PlayersList({ players, activePlayerId }: PlayersListProps) {
+export default function PlayersList({ players, activePlayerId, showManageLink = true }: PlayersListProps) {
   return (
     <aside className="players_panel" aria-label="Players">
       <h2>Players</h2>
@@ -25,7 +26,7 @@ export default function PlayersList({ players, activePlayerId }: PlayersListProp
           </li>
         ))}
       </ol>
-      <Link href="/admin/players">Manage players</Link>
+      {showManageLink && <Link href="/admin/players">Manage players</Link>}
     </aside>
   );
 }

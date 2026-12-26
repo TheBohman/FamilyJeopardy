@@ -18,7 +18,7 @@ body {
 
 .game_layout.has_players {
   display: grid;
-  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  grid-template-columns: minmax(8.4rem, 10.5rem) minmax(0, 1fr);
   align-items: start;
   gap: 1.5rem;
   width: 77rem;
@@ -190,6 +190,8 @@ body {
 
 .header .block {
   background: var(--row-header-color);
+  padding-inline: min(1rem, 20%);
+  container-type: inline-size;
   font-size: 3.2rem;
   line-height: 0.95;
   color: var(--row-header-text-color);
@@ -197,6 +199,13 @@ body {
   flex-direction: column;
   justify-content: space-around;
   cursor: default;
+}
+
+.header .fit_text_vertical {
+  align-self: center;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  font-size: min(1.2rem, 100cqi);
 }
 
 .content {

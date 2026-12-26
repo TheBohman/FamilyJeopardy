@@ -53,7 +53,8 @@ missing-manifest errors. Use `pnpm dev` for development instead.
   **Start**, **Pause**, and **Resume** without revealing the response. The
   countdown stops at zero and resets for each opened clue.
   Tile values are `row x 100` (100-500 for the default five rows) and shrink
-  to fit narrow tiles. Category titles rotate vertically if a word still
+  to fit narrow tiles. Category headers stay visible while scrolling the board.
+  Category titles rotate vertically if a word still
   overflows after the title has shrunk to its minimum horizontal size.
 - **Play view (`/play`)** - Shows the same playable board and players without
   admin links or the new-game button. This only hides controls; it does not
